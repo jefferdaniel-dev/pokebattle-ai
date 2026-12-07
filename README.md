@@ -19,26 +19,52 @@ Si `pip` instala en otra versión de Python, usa `python -m pip install -r requi
 
 ## Cómo jugar
 
+Desde la carpeta del proyecto:
+
 ```bash
-cd src
-python consultaAPI_POK_V2-2_Beta.py
+python main.py
 ```
 
-1. Escribe el número de tu Pokémon (por ejemplo `25` para Pikachu, entre 1 y 898).
+1. Escribe el número de tu Pokémon (por ejemplo `25`) o su nombre (`pikachu`).
 2. El rival aparece al azar y la batalla empieza sola.
 3. Al final se muestra la imagen del ganador y puedes jugar otra vez (`s`) o salir (`n`).
 
 ## Estructura
 
 ```
-POK-api-automation/
-├── src/                    # Versión actual del juego
-│   └── consultaAPI_POK_V2-2_Beta.py
-├── legacy/                 # Versiones anteriores, solo como historial
-├── tests/                  # Tests automatizados (futuro)
-├── requirements.txt        # Dependencias
-└── README.md
+├── main.py                 # Punto de entrada
+├── pokebattle/
+│   ├── api.py              # Consultas a la PokeAPI
+│   ├── models.py           # Clase Pokemon
+│   ├── battle.py           # Reglas de la batalla (sin consola)
+│   ├── players.py          # Quién elige cada Pokémon (humano, aleatorio, IA a futuro)
+│   ├── ui.py               # Todo lo que se ve en consola
+│   └── game.py             # Bucle del juego
+├── tests/                  # Pruebas con pytest
+└── legacy/                 # Versiones anteriores, como historial
 ```
+
+### Crear un rival nuevo
+
+El rival es una clase que hereda de `Player` e implementa `choose_pokemon`. Recibe el Pokémon del jugador, así que un rival con IA puede elegir con esa información:
+
+```python
+from pokebattle.players import Player
+
+class MiRival(Player):
+    name = "Rival"
+    def choose_pokemon(self, opponent=None):
+        return "charizard"
+```
+
+## Pruebas
+
+```bash
+pip install pytest
+python -m pytest
+```
+
+Las pruebas no necesitan internet.
 
 ## Historial de versiones
 
@@ -49,4 +75,5 @@ POK-api-automation/
 | `legacy/consultaAPI_POK_V1.py` | Consulta un Pokémon y muestra sus stats e imagen |
 | `legacy/consultaAPI_POK_V2-0.py` | Primera versión con batallas |
 | `legacy/consultaAPI_POK_V2-1.py` | Ajustes a la batalla |
-| `src/consultaAPI_POK_V2-2_Beta.py` | **Versión actual**: rival aleatorio |
+| `legacy/consultaAPI_POK_V2-2_Beta.py` | Última versión en un solo archivo |
+| `pokebattle/` | **Versión actual**: código separado en módulos |
