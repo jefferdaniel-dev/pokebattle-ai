@@ -97,12 +97,12 @@ class Pokemon:
     
     def print_pokemon(self):
         # print(Fore.GREEN + f"**** {self.name_pokemon} {self.identifier_pokemon} ****")
-        print(f"Hp: {self.full_power} {f"(Effort: {self.effort_hp})" if self.effort_hp > 0 else""}")
-        print(f"Attack: {self.attack} {f"(Effort: {self.effort_attack})" if self.effort_attack > 0 else ""}")
-        print(f"Defense: {self.defense} {f"(Effort: {self.effort_defense})" if self.effort_defense > 0 else ""}")
-        print(f"Special Attack: {self.special_attack} {f"(Effort: {self.effort_special_attack})" if self.effort_special_attack > 0 else ""}")
-        print(f"Special Defense: {self.special_defense} {f"(Effort: {self.effort_special_defense})" if self.effort_special_defense > 0 else ""}")
-        print(f"Speed: {self.speed} {f"(Effort: {self.effort_speed})" if self.effort_speed > 0 else ""}")
+        print(f"Hp: {self.full_power} {f'(Effort: {self.effort_hp})' if self.effort_hp > 0 else ''}")
+        print(f"Attack: {self.attack} {f'(Effort: {self.effort_attack})' if self.effort_attack > 0 else ''}")
+        print(f"Defense: {self.defense} {f'(Effort: {self.effort_defense})' if self.effort_defense > 0 else ''}")
+        print(f"Special Attack: {self.special_attack} {f'(Effort: {self.effort_special_attack})' if self.effort_special_attack > 0 else ''}")
+        print(f"Special Defense: {self.special_defense} {f'(Effort: {self.effort_special_defense})' if self.effort_special_defense > 0 else ''}")
+        print(f"Speed: {self.speed} {f'(Effort: {self.effort_speed})' if self.effort_speed > 0 else ''}")
         print(f"Type: {self.elementType}")
 
     # Función para mostrar la imagen usando Pillow

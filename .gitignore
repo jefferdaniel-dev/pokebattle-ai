@@ -15,3 +15,7 @@ ENV/
 # Outputs
 *.log
 output/
+
+# Entornos y secretos
+.venv/
+.env
