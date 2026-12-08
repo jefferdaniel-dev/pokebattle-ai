@@ -19,7 +19,7 @@
 ## 🎮 Así se juega
 
 <p align="center">
-  <img src="assets/demo.gif" alt="Demo: se abre PowerShell, se lanza el juego con python main.py, se juega una batalla con Tauros contra Arcanine, se responde s para otra, se juega con Mewtwo contra Gyarados y se responde n para salir" width="760">
+  <img src="assets/demo.gif" alt="Demo: se abre PowerShell, se lanza el juego con python main.py, se juega una batalla con Tauros contra Arcanine y se abre la imagen de Tauros ganador, se responde s para otra, se juega con Mewtwo contra Gyarados, se abre la imagen de Mewtwo y se responde n para salir" width="760">
 </p>
 
 1. Abre una terminal en la carpeta del proyecto y escribe `python main.py`.
@@ -104,7 +104,7 @@ Las pruebas no necesitan internet.
 
 ## 🎬 Volver a grabar el GIF
 
-El GIF se graba jugando el juego real con la PokeAPI simulada y un reloj virtual: siempre salen los mismos Pokémon, no hace falta internet y tarda unos segundos. Funciona en Windows, Linux y macOS.
+El GIF se graba jugando el juego real con la PokeAPI simulada y un reloj virtual: siempre salen los mismos Pokémon y tarda unos segundos. Solo usa internet para descargar la imagen de cada ganador. Funciona en Windows, Linux y macOS.
 
 ```bash
 pip install pyte
