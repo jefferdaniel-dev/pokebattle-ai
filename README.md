@@ -2,6 +2,8 @@
 
 Juego de batallas Pokémon por consola en Python. Eliges tu Pokémon por su número, el rival se elige al azar desde la [PokeAPI](https://pokeapi.co/) y la batalla se juega por turnos según las estadísticas de cada uno (ataque, defensa, velocidad y HP).
 
+![Demo: se abre la terminal, se lanza el juego con python main.py y se juegan dos batallas, primero con Tauros y luego con Mewtwo](assets/demo.gif)
+
 > Proyecto personal de aprendizaje. Siguiente objetivo: que el rival sea un agente con IA (por ejemplo con LangGraph).
 
 ## Requisitos
@@ -41,6 +43,8 @@ python main.py
 │   ├── ui.py               # Todo lo que se ve en consola
 │   └── game.py             # Bucle del juego
 ├── tests/                  # Pruebas con pytest
+├── assets/demo.gif         # GIF de la demo
+├── tools/demo/             # Scripts para volver a grabar el GIF
 └── legacy/                 # Versiones anteriores, como historial
 ```
 
@@ -65,6 +69,16 @@ python -m pytest
 ```
 
 Las pruebas no necesitan internet.
+
+## Volver a grabar el GIF
+
+El GIF se graba con el juego real, pero con las respuestas de la PokeAPI simuladas (`tools/demo/sitecustomize.py`), para que siempre salgan los mismos Pokémon. Solo funciona en Linux o macOS (usa una pseudo-terminal):
+
+```bash
+pip install pyte
+python tools/demo/record.py . /tmp/rec.json
+python tools/demo/render.py /tmp/rec.json assets/demo.gif
+```
 
 ## Historial de versiones
 
