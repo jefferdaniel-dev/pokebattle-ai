@@ -2,28 +2,31 @@
 el juego, se juegan dos batallas y se sale.
 
 El juego corre en este mismo proceso con la PokeAPI simulada y un reloj
-virtual, así que no usa internet, no espera de verdad y siempre salen los
-mismos Pokémon. Funciona en Windows, Linux y macOS.
+virtual, así que no espera de verdad y siempre salen los mismos Pokémon. Solo
+usa internet para descargar la imagen de cada ganador, que se muestra en una
+ventana encima de la terminal como la abre el juego. Funciona en Windows,
+Linux y macOS.
 
     pip install pyte
     python tools/demo/make_gif.py
 """
 import sys
+from io import BytesIO
 from pathlib import Path
 
 import pyte
 import requests
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from pokebattle import game, ui  # noqa: E402  (ui inicia colorama al importarse)
+from pokebattle import api, game, ui  # noqa: E402  (ui inicia colorama al importarse)
 
 OUT = ROOT / "assets" / "demo.gif"
 PROMPT = "PS C:\\proyectos\\pokebattle-ai> "
 # (respuesta que se escribe, segundos que se mira la pantalla antes de escribirla)
-ANSWERS = [("128", 1.0), ("s", 2.5), ("150", 1.0), ("n", 2.5)]
+ANSWERS = [("128", 1.0), ("s", 3.5), ("150", 1.0), ("n", 3.5)]
 
 # ---------- PokeAPI simulada (stats reales de la PokeAPI) ----------
 
@@ -57,7 +60,12 @@ class FakeResponse:
         pass
 
 
+real_get = requests.get
+
+
 def fake_get(url, *args, **kwargs):
+    if "sprites" in url:  # la imagen sí se descarga de verdad
+        return real_get(url, *args, **kwargs)
     ident = url.rstrip("/").rsplit("/", 1)[-1]
     return FakeResponse(CHOSEN[ident] if ident in CHOSEN else RIVALS.pop(0))
 
@@ -69,6 +77,7 @@ class Recorder:
     def __init__(self):
         self.t = 0.0
         self.events = []
+        self.images = []  # [segundo en que se abre, segundo en que se cierra, imagen]
 
     def write(self, text):
         if text:
@@ -100,13 +109,23 @@ def record():
         rec.write(prompt)
         answer, pause = next(answers)
         rec.wait(pause)
+        for image in rec.images:   # quien juega cierra la imagen antes de responder
+            if image[1] is None:
+                image[1] = rec.t
         rec.type(answer)
         return answer
 
     requests.get = fake_get
     ui.time.sleep = rec.wait
     ui.clear = lambda: rec.write("\x1b[2J\x1b[H")
-    ui.show_image = lambda pokemon: None
+
+    def show_image(pokemon):
+        content = api.get_sprite_bytes(pokemon.id)
+        if content:
+            rec.wait(0.6)             # el visor tarda un momento en abrir
+            rec.images.append([rec.t, None, (pokemon.name, Image.open(BytesIO(content)).convert("RGBA"))])
+
+    ui.show_image = show_image
     real_stdout, sys.stdout = sys.stdout, rec
     try:
         rec.wait(0.8)                      # ventana recién abierta
@@ -173,7 +192,29 @@ def window():
     return im
 
 
-def frame(screen, cursor=True):
+VIEWER_W, VIEWER_H, VIEWER_BAR = 400, 440, 34
+
+
+def viewer(im, name, art):
+    """Ventana del visor de imágenes, como la que abre el juego con el ganador."""
+    x0, y0 = W - VIEWER_W - 36, BAR_H + 56
+    shadow = Image.new("RGBA", (VIEWER_W + 40, VIEWER_H + 40), (0, 0, 0, 0))
+    ImageDraw.Draw(shadow).rounded_rectangle([20, 24, VIEWER_W + 20, VIEWER_H + 24], radius=10, fill=(0, 0, 0, 150))
+    shadow = shadow.filter(ImageFilter.GaussianBlur(10))
+    im.paste(shadow, (x0 - 20, y0 - 20), shadow)
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle([x0, y0, x0 + VIEWER_W, y0 + VIEWER_H], radius=8, fill=(32, 32, 32), outline=(70, 70, 76))
+    d.text((x0 + 14, y0 + 9), f"{name.lower()}.png - Fotos", font=UI_FONT, fill=(230, 232, 236))
+    xr, mid = x0 + VIEWER_W - 30, y0 + VIEWER_BAR // 2
+    d.line([xr, mid - 5, xr + 10, mid + 5], fill=(200, 204, 212))
+    d.line([xr, mid + 5, xr + 10, mid - 5], fill=(200, 204, 212))
+    side = VIEWER_W - 40
+    pic = art.copy()
+    pic.thumbnail((side, side), Image.LANCZOS)
+    im.paste(pic, (x0 + (VIEWER_W - pic.width) // 2, y0 + VIEWER_BAR + (VIEWER_H - VIEWER_BAR - pic.height) // 2), pic)
+
+
+def frame(screen, cursor=True, image=None):
     im = window()
     d = ImageDraw.Draw(im)
     for y in range(ROWS):
@@ -192,17 +233,28 @@ def frame(screen, cursor=True):
     if cursor:
         cx, cy = PAD_X + screen.cursor.x * CW, BAR_H + PAD_Y + screen.cursor.y * CH
         d.rectangle([cx, cy + 3, cx + CW - 1, cy + CH - 3], fill=(230, 232, 236))
+    if image:
+        viewer(im, *image)
     return im
 
 
-def render(events, out):
+def render(rec, out):
+    events = rec.events
+
+    def image_at(t):
+        for start, end, image in rec.images:
+            if start <= t and (end is None or t < end):
+                return image
+        return None
+
     screen = pyte.Screen(COLS, ROWS)
     stream = pyte.Stream(screen)
-    frames, durations = [], []
+    frames, durations, with_image = [], [], []
 
-    def add(im, ms):
+    def add(im, ms, image=None):
         frames.append(im)
         durations.append(max(20, int(ms)))
+        with_image.append(image is not None)
 
     first_t = events[0][0]
     add(window(), first_t * 1000)          # la terminal se abre vacía
@@ -214,24 +266,29 @@ def render(events, out):
         if gap > 0.9 and screen.display[screen.cursor.y].strip():  # esperando: el cursor parpadea
             n = max(2, int(gap / 0.5))
             for k in range(n):
-                add(frame(screen, cursor=k % 2 == 0), gap * 1000 / n)
+                image = image_at(t + gap * k / n)
+                add(frame(screen, k % 2 == 0, image), gap * 1000 / n, image)
         else:
-            add(frame(screen), gap * 1000)
+            add(frame(screen, image=image_at(t)), gap * 1000, image_at(t))
 
-    # Paleta común para todos los cuadros (incluye todos los colores del juego)
+    # Paleta común para los cuadros de solo texto (incluye todos los colores del
+    # juego); los cuadros con imagen llevan su propia paleta para que se vea bien.
+    text_frames = [f for f, img in zip(frames, with_image) if not img]
     sample = Image.new("RGB", (W, H * 4 + 20))
-    for k, idx in enumerate(range(0, len(frames), max(1, len(frames) // 4))):
+    for k, idx in enumerate(range(0, len(text_frames), max(1, len(text_frames) // 4))):
         if k < 4:
-            sample.paste(frames[idx], (0, k * H))
+            sample.paste(text_frames[idx], (0, k * H))
     swatch = ImageDraw.Draw(sample)
     for k, color in enumerate(PALETTE.values()):
         swatch.rectangle([k * 20, H * 4, k * 20 + 19, H * 4 + 19], fill=color)
     palette = sample.quantize(colors=64, method=Image.Quantize.MEDIANCUT)
-    quantized = [f.quantize(palette=palette, dither=Image.Dither.NONE) for f in frames]
+    quantized = [f.quantize(colors=255, method=Image.Quantize.MEDIANCUT) if img
+                 else f.quantize(palette=palette, dither=Image.Dither.NONE)
+                 for f, img in zip(frames, with_image)]
     quantized[0].save(out, save_all=True, append_images=quantized[1:], duration=durations,
                       loop=0, optimize=True)
     print(f"{out.relative_to(ROOT)}: {len(frames)} cuadros, {sum(durations) / 1000:.1f} s, {W}x{H}")
 
 
 if __name__ == "__main__":
-    render(record().events, OUT)
+    render(record(), OUT)
