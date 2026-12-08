@@ -14,7 +14,7 @@ python -m pytest                              # todas las pruebas (no usan inter
 python -m pytest tests/test_battle.py::test_on_turn_callback   # una sola prueba
 ```
 
-No hay linter ni build configurados.
+No hay linter ni build configurados. Si cambia lo que se ve en consola, vuelve a grabar `assets/demo.gif` con `pip install pyte` y `python tools/demo/make_gif.py`: juega el juego real en el mismo proceso con la PokeAPI simulada y un reloj virtual, así que hay que revisarlo si cambian `ui.clear`, `ui.time.sleep`, `ui.show_image` o la firma de `game.main`.
 
 ## Arquitectura
 
