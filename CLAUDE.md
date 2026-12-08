@@ -1,0 +1,32 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+Juego de batallas Pokémon por consola en Python (3.8+). El jugador elige su Pokémon, el rival sale de la PokeAPI y pelean por turnos según sus stats. Objetivo siguiente del proyecto: un rival con IA (p. ej. LangGraph). El código, los comentarios y los mensajes al usuario están en español.
+
+## Comandos
+
+```bash
+pip install -r requirements.txt   # requests, Pillow, colorama
+python main.py                    # o: python -m pokebattle
+pip install pytest
+python -m pytest                              # todas las pruebas (no usan internet)
+python -m pytest tests/test_battle.py::test_on_turn_callback   # una sola prueba
+```
+
+No hay linter ni build configurados.
+
+## Arquitectura
+
+El paquete `pokebattle/` separa responsabilidades para que la lógica se pruebe sin consola ni red:
+
+- `models.Pokemon` es un dataclass; `hp` se inicializa a `max_hp` en `__post_init__` y es estado mutable de la batalla. Cada ronda vuelve a pedir el Pokémon a la API, así que el HP "se reinicia" creando un objeto nuevo.
+- `api.py` es el único módulo que llama a la PokeAPI (`get_pokemon` lanza `PokemonNotFound` en 404; `get_sprite_bytes` devuelve `None` si falla). `MAX_POKEMON_ID` limita el rango del rival aleatorio.
+- `battle.py` es lógica pura: `run_battle` es un bucle (no recursivo, a propósito) que alterna turnos, acepta un `rng` inyectable para pruebas deterministas y un callback `on_turn` que la UI usa para redibujar.
+- `players.py`: un jugador es una subclase de `Player` que implementa `choose_pokemon(opponent)` y devuelve un número o nombre. El rival recibe el Pokémon ya cargado del humano como `opponent`; este es el punto de extensión para un rival con IA, sin tocar la batalla.
+- `ui.py` concentra todo lo que imprime, limpia pantalla (`os.system`), duerme (`TURN_DELAY`) o abre imágenes (Pillow).
+- `game.py` une todo; `main(human, rival, ask)` acepta jugadores y la función de entrada inyectados, que es como `tests/test_game.py` juega partidas completas.
+
+Al probar, se parchea `game.get_pokemon` (o `requests`) y `ui.time.sleep`, `ui.os.system` y `ui.show_image`; el fixture `make_pokemon` de `tests/conftest.py` crea Pokémon con stats a medida.
+
+`legacy/` guarda las versiones anteriores en un solo archivo como historial: no se importa ni se modifica.
