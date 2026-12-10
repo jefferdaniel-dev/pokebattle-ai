@@ -1,73 +1,51 @@
 """Graba assets/demo.gif jugando el juego real: se abre la terminal, se lanza
 el juego, se juegan dos batallas y se sale.
 
-El juego corre en este mismo proceso con la PokeAPI simulada y un reloj
-virtual, así que no espera de verdad y siempre salen los mismos Pokémon. Solo
-usa internet para descargar la imagen de cada ganador, que se muestra en una
-ventana encima de la terminal como la abre el juego. Funciona en Windows,
-Linux y macOS.
+El juego corre en este mismo proceso con un reloj virtual, así que no espera de
+verdad. Los datos y las imágenes se descargan de la PokeAPI, pero el rival y la
+suerte están fijos para que siempre salga la misma partida. La imagen del
+ganador se muestra en una ventana encima de la terminal, como la abre el juego.
+Funciona en Windows, Linux y macOS.
 
     pip install pyte
     python tools/demo/make_gif.py
 """
+import random
 import sys
+from functools import partial
 from io import BytesIO
 from pathlib import Path
 
 import pyte
-import requests
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 from pokebattle import api, game, ui  # noqa: E402  (ui inicia colorama al importarse)
+from pokebattle.players import RandomPlayer  # noqa: E402
 
 OUT = ROOT / "assets" / "demo.gif"
 PROMPT = "PS C:\\proyectos\\pokebattle-ai> "
 # (respuesta que se escribe, segundos que se mira la pantalla antes de escribirla)
-ANSWERS = [("128", 1.0), ("s", 3.5), ("150", 1.0), ("n", 3.5)]
-
-# ---------- PokeAPI simulada (stats reales de la PokeAPI) ----------
-
-def poke(pid, name, types, stats, efforts):
-    names = ["hp", "attack", "defense", "special-attack", "special-defense", "speed"]
-    return {"id": pid, "name": name, "types": [{"type": {"name": t}} for t in types],
-            "stats": [{"stat": {"name": n}, "base_stat": v, "effort": efforts.get(n, 0)}
-                      for n, v in zip(names, stats)]}
-
-
-CHOSEN = {
-    "128": poke(128, "tauros", ["normal"], [75, 100, 95, 40, 70, 110], {"attack": 1, "speed": 1}),
-    "150": poke(150, "mewtwo", ["psychic"], [106, 110, 90, 154, 90, 130], {"special-attack": 3}),
-}
-RIVALS = [
-    poke(59, "arcanine", ["fire"], [90, 110, 80, 100, 80, 95], {"attack": 2}),
-    poke(130, "gyarados", ["water", "flying"], [95, 125, 79, 60, 100, 81], {"attack": 2}),
+ANSWERS = [
+    ("charizard", 1.0), ("3", 2.5), ("1", 2.5), ("s", 3.5),
+    ("150", 1.0), ("4", 2.5), ("1", 2.5), ("n", 3.5),
 ]
+RIVALS = ["venusaur", "gyarados"]
+SEED = 1
 
 
-class FakeResponse:
-    status_code = 200
+class ScriptedRival(RandomPlayer):
+    """Rival de la demo: siempre saca los mismos Pokémon y elige los mismos ataques."""
 
-    def __init__(self, data):
-        self._data = data
+    def __init__(self):
+        super().__init__(random.Random(SEED))
+        self.pokemon = iter(RIVALS)
 
-    def json(self):
-        return self._data
+    def choose_pokemon(self, opponent=None):
+        return next(self.pokemon)
 
-    def raise_for_status(self):
-        pass
-
-
-real_get = requests.get
-
-
-def fake_get(url, *args, **kwargs):
-    if "sprites" in url:  # la imagen sí se descarga de verdad
-        return real_get(url, *args, **kwargs)
-    ident = url.rstrip("/").rsplit("/", 1)[-1]
-    return FakeResponse(CHOSEN[ident] if ident in CHOSEN else RIVALS.pop(0))
 
 # ---------- Grabación con reloj virtual ----------
 
@@ -115,7 +93,7 @@ def record():
         rec.type(answer)
         return answer
 
-    requests.get = fake_get
+    game.run_battle = partial(game.run_battle, rng=random.Random(SEED))
     ui.time.sleep = rec.wait
     ui.clear = lambda: rec.write("\x1b[2J\x1b[H")
 
@@ -133,7 +111,7 @@ def record():
         rec.wait(1.2)
         rec.type("python main.py")
         rec.wait(0.5)
-        game.main(ask=ask)
+        game.main(rival=ScriptedRival(), ask=ask)
         rec.write(PROMPT)
         rec.wait(3.5)                      # pantalla final antes de repetir
     finally:
@@ -142,7 +120,7 @@ def record():
 
 # ---------- Dibujo de los cuadros ----------
 
-COLS, ROWS = 92, 32
+COLS, ROWS = 92, 26
 FONT_CANDIDATES = [
     "C:/Windows/Fonts/consola.ttf",
     "/usr/share/fonts/truetype/jetbrains-mono/JetBrainsMono-Regular.ttf",

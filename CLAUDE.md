@@ -14,19 +14,20 @@ python -m pytest                              # todas las pruebas (no usan inter
 python -m pytest tests/test_battle.py::test_on_turn_callback   # una sola prueba
 ```
 
-No hay linter ni build configurados. Si cambia lo que se ve en consola, vuelve a grabar `assets/demo.gif` con `pip install pyte` y `python tools/demo/make_gif.py`: juega el juego real en el mismo proceso con la PokeAPI simulada (solo descarga de verdad la imagen del ganador) y un reloj virtual, así que hay que revisarlo si cambian `ui.clear`, `ui.time.sleep`, `ui.show_image` o la firma de `game.main`.
+No hay linter ni build configurados. Si cambia lo que se ve en consola, vuelve a grabar `assets/demo.gif` con `pip install pyte` y `python tools/demo/make_gif.py`: juega el juego real en el mismo proceso con un reloj virtual, rival fijo y `rng` con semilla (necesita internet). Las respuestas están escritas en `ANSWERS`, así que hay que revisarlo si cambian `ui.clear`, `ui.time.sleep`, `ui.show_image` o la firma de `game.main`.
 
 ## Arquitectura
 
 El paquete `pokebattle/` separa responsabilidades para que la lógica se pruebe sin consola ni red:
 
-- `models.Pokemon` es un dataclass; `hp` se inicializa a `max_hp` en `__post_init__` y es estado mutable de la batalla. Cada ronda vuelve a pedir el Pokémon a la API, así que el HP "se reinicia" creando un objeto nuevo.
+- `models.Pokemon` es un dataclass. `stats` guarda las stats base; las reales salen de `stat_at_level` según `level`. `hp` es estado mutable de la batalla y se inicializa a `max_hp` al crear el objeto, así que el nivel se pasa al crearlo (`api.get_pokemon(id, level)`), no después. Cada ronda vuelve a pedir el Pokémon a la API, y así se reinicia el HP.
 - `api.py` es el único módulo que llama a la PokeAPI (`get_pokemon` lanza `PokemonNotFound` en 404; `get_sprite_bytes` devuelve `None` si falla). `MAX_POKEMON_ID` limita el rango del rival aleatorio.
-- `battle.py` es lógica pura: `run_battle` es un bucle (no recursivo, a propósito) que alterna turnos, acepta un `rng` inyectable para pruebas deterministas y un callback `on_turn` que la UI usa para redibujar.
-- `players.py`: un jugador es una subclase de `Player` que implementa `choose_pokemon(opponent)` y devuelve un número o nombre. El rival recibe el Pokémon ya cargado del humano como `opponent`; este es el punto de extensión para un rival con IA, sin tocar la batalla.
+- `moves.py` elige hasta 4 ataques (`choose_moves`) entre los que `api.get_known_moves` trae según `pokemon.level`; los niveles salen de un solo juego por Pokémon (`api.VERSION_GROUPS`). `game.load` los deja en `pokemon.moves`. `type_chart.py` es la tabla de efectividad, copiada de la PokeAPI. Para ver ataques y daño sin jugar: `python tools/ver_ataques.py charizard 50 --contra venusaur`.
+- `battle.py` es lógica pura: `run_battle` es un bucle (no recursivo, a propósito) por rondas. Los dos lados eligen ataque con su `choose_move` sin ver el del otro, y golpea primero el más rápido. `available_moves` ofrece solo `STRUGGLE` si ningún ataque afecta al rival, para que la batalla pueda terminar. Acepta un `rng` inyectable para pruebas deterministas y un callback `on_turn` que la UI usa para redibujar.
+- `players.py`: un jugador es una subclase de `Player` que implementa `choose_pokemon(opponent)`, que devuelve un número o nombre, y opcionalmente `choose_move(moves, me, opponent)`, que devuelve uno de `moves` (al azar por defecto). El rival recibe el Pokémon ya cargado del humano como `opponent`; este es el punto de extensión para un rival con IA, sin tocar la batalla.
 - `ui.py` concentra todo lo que imprime, limpia pantalla (`os.system`), duerme (`TURN_DELAY`) o abre imágenes (Pillow).
 - `game.py` une todo; `main(human, rival, ask)` acepta jugadores y la función de entrada inyectados, que es como `tests/test_game.py` juega partidas completas.
 
-Al probar, se parchea `game.get_pokemon` (o `requests`) y `ui.time.sleep`, `ui.os.system` y `ui.show_image`; el fixture `make_pokemon` de `tests/conftest.py` crea Pokémon con stats a medida.
+Al probar, se parchea `game.get_pokemon` y `game.get_known_moves` (o `requests`), y `ui.time.sleep`, `ui.os.system` y `ui.show_image`; el fixture `make_pokemon` de `tests/conftest.py` crea Pokémon con stats a medida.
 
 `legacy/` guarda las versiones anteriores en un solo archivo como historial: no se importa ni se modifica.

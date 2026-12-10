@@ -1,6 +1,18 @@
-"""Modelo de datos de un Pokémon en batalla."""
+"""Modelos de datos: un Pokémon en batalla y sus ataques."""
 from dataclasses import dataclass, field
-from typing import Dict, List
+from typing import Dict, List, Optional
+
+DEFAULT_LEVEL = 50
+
+
+@dataclass(frozen=True)
+class Move:
+    id: str                  # identificador en la PokeAPI, p. ej. "ember"
+    name: str                # nombre en español, p. ej. "Ascuas"
+    type: str                # igual que en Pokemon.types, p. ej. "Fire"
+    category: str            # "physical", "special" o "status" (no hace daño)
+    power: Optional[int]     # None si no tiene un poder fijo
+    accuracy: Optional[int]  # None si nunca falla
 
 
 @dataclass
@@ -10,6 +22,9 @@ class Pokemon:
     types: List[str]
     stats: Dict[str, int]
     efforts: Dict[str, int] = field(default_factory=dict)
+    learnset: Dict[str, int] = field(default_factory=dict)  # id del ataque -> nivel en que lo aprende
+    level: int = DEFAULT_LEVEL
+    moves: List[Move] = field(default_factory=list)         # los que usa en batalla (hasta 4)
     hp: float = field(init=False)
 
     def __post_init__(self):
@@ -17,19 +32,20 @@ class Pokemon:
 
     @property
     def max_hp(self) -> int:
-        return self.stats.get("hp", 0)
+        return self.stat_at_level("hp")
 
     @property
     def attack(self) -> int:
         return self.stats.get("attack", 0)
 
     @property
-    def defense(self) -> int:
-        return self.stats.get("defense", 0)
+    def special_attack(self) -> int:
+        return self.stats.get("special-attack", 0)
 
-    @property
-    def speed(self) -> int:
-        return self.stats.get("speed", 0)
+    def stat_at_level(self, name: str) -> int:
+        """Stat real según el nivel (fórmula de los juegos, sin IV, EV ni naturaleza)."""
+        grown = 2 * self.stats.get(name, 0) * self.level // 100
+        return grown + self.level + 10 if name == "hp" else grown + 5
 
     @property
     def is_fainted(self) -> bool:
