@@ -2,7 +2,7 @@
 import os
 import time
 from io import BytesIO
-from typing import List, Sequence
+from typing import Callable, Dict, List, Optional, Sequence
 
 from colorama import Fore, init
 
@@ -79,6 +79,34 @@ def print_moves(moves: List[Move]):
               f"poder {move.power:<4} {accuracy}")
 
 
+def ask_number(prompt: str, low: int, high: int, ask: Callable[[str], str]) -> int:
+    """Pregunta hasta recibir un número entre low y high."""
+    while True:
+        answer = ask(prompt).strip()
+        if answer in [str(n) for n in range(low, high + 1)]:
+            return int(answer)
+        print(f"Escribe un número del {low} al {high}.")
+
+
+def ask_menu(options: List[str], ask: Callable[[str], str]) -> int:
+    """Menú principal. Devuelve el número de la opción, o 0 para salir."""
+    print(Fore.YELLOW + "\n=== PokeBattle AI ===\n")
+    for number, option in enumerate(options, 1):
+        print(f" {number}. {option}")
+    print(" 0. Salir\n")
+    return ask_number("Elige una opción: ", 0, len(options), ask)
+
+
+def ask_move_to_forget(p: Pokemon, new: Move, ask: Callable[[str], str]) -> Optional[int]:
+    """Posición del ataque que se olvida para aprender new, o None para no aprenderlo."""
+    print(f"\n{p.name} quiere aprender un ataque, pero ya conoce {len(p.moves)}:\n")
+    print_moves(p.moves)
+    print("\nAtaque nuevo:\n")
+    print_moves([new])
+    answer = ask_number(f"\n¿Cuál olvida? (1-{len(p.moves)}, o 0 para no aprenderlo): ", 0, len(p.moves), ask)
+    return answer - 1 if answer else None
+
+
 def print_move_menu(p: Pokemon, moves: List[Move]):
     print(f"\n¿Qué debe hacer {p.name}?\n")
     print_moves(moves)
@@ -126,4 +154,19 @@ def announce(winner: Pokemon, player: Pokemon):
         print(Fore.GREEN + f"\n¡Tu {player.name} ganó!")
     else:
         print(Fore.RED + f"\nTu {player.name} se debilitó. Ganó {winner.name}.")
-    show_image(winner)
+
+
+def announce_experience(p: Pokemon, gained: int, old_level: int):
+    print(f"{p.name} ganó {gained} puntos de experiencia.")
+    if p.level > old_level:
+        print(Fore.YELLOW + f"¡{p.name} subió al nivel {p.level}!")
+
+
+def announce_evolution(before: Pokemon, after: Pokemon):
+    print(Fore.YELLOW + f"\n¡{before.name} evolucionó a {after.name}!")
+    show_image(after)
+
+
+def print_experience(p: Pokemon, table: Dict[int, int]):
+    if p.level + 1 in table:
+        print(f"Le faltan {table[p.level + 1] - p.experience} puntos para el nivel {p.level + 1}.")

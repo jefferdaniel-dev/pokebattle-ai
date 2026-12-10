@@ -5,9 +5,10 @@ from typing import Dict, List, Optional
 
 import requests
 
-from .models import DEFAULT_LEVEL, Move, Pokemon
+from .models import DEFAULT_LEVEL, Evolution, Move, Pokemon, Species
 
 BASE_URL = "https://pokeapi.co/api/v2/pokemon"
+SPECIES_URL = "https://pokeapi.co/api/v2/pokemon-species"
 MOVE_URL = "https://pokeapi.co/api/v2/move"
 SPRITE_URL = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/{id}.png"
 MAX_POKEMON_ID = 898
@@ -15,6 +16,7 @@ TIMEOUT = 10
 # El nivel de cada ataque cambia según el juego: se usa el primero de esta lista
 # en que aparezca el Pokémon. Entre los dos cubren hasta MAX_POKEMON_ID.
 VERSION_GROUPS = ("sword-shield", "ultra-sun-ultra-moon")
+REGIONAL_SUFFIXES = ("-alola", "-galar", "-hisui", "-paldea")
 
 
 class PokemonNotFound(Exception):
@@ -45,6 +47,7 @@ def parse_pokemon(data: dict, level: int = DEFAULT_LEVEL) -> Pokemon:
         efforts={s["stat"]["name"]: s["effort"] for s in data["stats"]},
         learnset=parse_learnset(data.get("moves", [])),
         level=level,
+        base_experience=data.get("base_experience") or 0,
     )
 
 
@@ -58,6 +61,51 @@ def parse_move(data: dict) -> Move:
         category=data["damage_class"]["name"],
         power=data["power"],
         accuracy=data["accuracy"],
+    )
+
+
+def id_from_url(url: str) -> int:
+    return int(url.rstrip("/").rsplit("/", 1)[-1])
+
+
+def parse_evolutions(chain: dict, species_id: int) -> List[Evolution]:
+    """Evoluciones directas por nivel de una especie, dentro de su cadena evolutiva.
+
+    Las demás condiciones (hora, género, clima...) no existen en este juego y se
+    ignoran. Se descartan las evoluciones de formas regionales.
+    """
+    if id_from_url(chain["species"]["url"]) != species_id:
+        return [e for child in chain["evolves_to"] for e in parse_evolutions(child, species_id)]
+    evolutions = []
+    for child in chain["evolves_to"]:
+        levels = [d["min_level"] for d in child["evolution_details"]
+                  if d["trigger"]["name"] == "level-up" and d["min_level"] and not is_regional(d)]
+        child_id = id_from_url(child["species"]["url"])
+        if levels and child_id <= MAX_POKEMON_ID:
+            evolutions.append(Evolution(child_id, min(levels)))
+    return evolutions
+
+
+def is_regional(detail: dict) -> bool:
+    form = (detail.get("required_pokemon_form") or {}).get("name", "")
+    return bool(detail.get("region")) or form.endswith(REGIONAL_SUFFIXES)
+
+
+def get_json(url: str) -> dict:
+    response = requests.get(url, timeout=TIMEOUT)
+    response.raise_for_status()
+    return response.json()
+
+
+@lru_cache(maxsize=None)
+def get_species(species_id: int) -> Species:
+    """Tabla de experiencia y evoluciones. Sirve para números hasta MAX_POKEMON_ID."""
+    data = get_json(f"{SPECIES_URL}/{species_id}")
+    levels = get_json(data["growth_rate"]["url"])["levels"]
+    chain = get_json(data["evolution_chain"]["url"])["chain"]
+    return Species(
+        experience={entry["level"]: entry["experience"] for entry in levels},
+        evolutions=parse_evolutions(chain, species_id),
     )
 
 
@@ -76,9 +124,7 @@ def get_pokemon(identifier, level: int = DEFAULT_LEVEL) -> Pokemon:
 @lru_cache(maxsize=None)
 def get_move(move_id: str) -> Move:
     """Busca un ataque. Se guarda en memoria para no pedirlo dos veces."""
-    response = requests.get(f"{MOVE_URL}/{move_id}", timeout=TIMEOUT)
-    response.raise_for_status()
-    return parse_move(response.json())
+    return parse_move(get_json(f"{MOVE_URL}/{move_id}"))
 
 
 def get_known_moves(pokemon: Pokemon) -> List[Move]:

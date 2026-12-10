@@ -23,6 +23,11 @@ EXCLUDED = frozenset({
 })
 
 
+def is_usable(move: Move) -> bool:
+    """Si el ataque hace daño y este juego puede simularlo."""
+    return bool(move.power) and move.category != "status" and move.id not in EXCLUDED
+
+
 def score(pokemon: Pokemon, move: Move) -> float:
     """Qué tan bueno es un ataque para este Pokémon, sin saber quién es el rival."""
     attack = pokemon.attack if move.category == "physical" else pokemon.special_attack
@@ -33,7 +38,7 @@ def score(pokemon: Pokemon, move: Move) -> float:
 
 def choose_moves(pokemon: Pokemon, known: List[Move]) -> List[Move]:
     """Hasta 4 ataques con daño: primero el mejor de cada tipo, luego los que sigan."""
-    usable = [m for m in known if m.power and m.category != "status" and m.id not in EXCLUDED]
+    usable = [m for m in known if is_usable(m)]
     ranked = sorted(usable, key=lambda m: score(pokemon, m), reverse=True)
     best_by_type, rest, seen = [], [], set()
     for move in ranked:

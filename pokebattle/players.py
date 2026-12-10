@@ -8,7 +8,7 @@ import random
 from typing import Callable, List, Optional
 
 from . import ui
-from .api import MAX_POKEMON_ID
+from .api import MAX_POKEMON_ID, get_pokemon
 from .models import Move, Pokemon
 
 
@@ -39,11 +39,7 @@ class HumanPlayer(Player):
 
     def choose_move(self, moves, me, opponent):
         ui.print_move_menu(me, moves)
-        while True:
-            answer = self.ask(f"Elige un ataque (1-{len(moves)}): ").strip()
-            if answer in [str(n) for n in range(1, len(moves) + 1)]:
-                return moves[int(answer) - 1]
-            print("Escribe el número de uno de los ataques.")
+        return moves[ui.ask_number(f"Elige un ataque (1-{len(moves)}): ", 1, len(moves), self.ask) - 1]
 
 
 class RandomPlayer(Player):
@@ -57,3 +53,13 @@ class RandomPlayer(Player):
 
     def choose_move(self, moves, me, opponent):
         return self.rng.choice(moves)
+
+
+class EvenRival(RandomPlayer):
+    """Rival de la aventura: entre varios al azar, saca el de fuerza más parecida a la tuya."""
+
+    CANDIDATES = 3
+
+    def choose_pokemon(self, opponent=None):
+        candidates = [get_pokemon(super(EvenRival, self).choose_pokemon()) for _ in range(self.CANDIDATES)]
+        return min(candidates, key=lambda p: abs(sum(p.stats.values()) - sum(opponent.stats.values()))).id

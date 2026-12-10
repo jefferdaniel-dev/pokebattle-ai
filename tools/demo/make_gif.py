@@ -1,5 +1,5 @@
 """Graba assets/demo.gif jugando el juego real: se abre la terminal, se lanza
-el juego, se juegan dos batallas y se sale.
+el juego, se juega una batalla rápida, se empieza una aventura y se sale.
 
 El juego corre en este mismo proceso con un reloj virtual, así que no espera de
 verdad. Los datos y las imágenes se descargan de la PokeAPI, pero el rival y la
@@ -12,6 +12,7 @@ Funciona en Windows, Linux y macOS.
 """
 import random
 import sys
+import tempfile
 from functools import partial
 from io import BytesIO
 from pathlib import Path
@@ -22,17 +23,18 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from pokebattle import api, game, ui  # noqa: E402  (ui inicia colorama al importarse)
+from pokebattle import adventure, api, game, match, storage, ui  # noqa: E402  (ui inicia colorama al importarse)
 from pokebattle.players import RandomPlayer  # noqa: E402
 
 OUT = ROOT / "assets" / "demo.gif"
 PROMPT = "PS C:\\proyectos\\pokebattle-ai> "
 # (respuesta que se escribe, segundos que se mira la pantalla antes de escribirla)
 ANSWERS = [
-    ("charizard", 1.0), ("3", 2.5), ("1", 2.5), ("s", 3.5),
-    ("150", 1.0), ("4", 2.5), ("1", 2.5), ("n", 3.5),
+    ("1", 2.0), ("charizard", 1.0), ("3", 2.5), ("1", 2.5), ("n", 3.5),  # batalla rápida
+    ("2", 1.5), ("charmander", 1.0), ("1", 2.5), ("1", 2.5), ("n", 4.0),  # aventura
+    ("0", 3.0),
 ]
-RIVALS = ["venusaur", "gyarados"]
+RIVALS = ["venusaur", "bulbasaur"]
 SEED = 1
 
 
@@ -93,7 +95,9 @@ def record():
         rec.type(answer)
         return answer
 
-    game.run_battle = partial(game.run_battle, rng=random.Random(SEED))
+    match.run_battle = partial(match.run_battle, rng=random.Random(SEED))
+    adventure.play = partial(adventure.play, rng=random.Random(SEED))
+    storage.PATH = Path(tempfile.mkdtemp()) / "partida.json"  # no toca la partida de quien graba
     ui.time.sleep = rec.wait
     ui.clear = lambda: rec.write("\x1b[2J\x1b[H")
 

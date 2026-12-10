@@ -19,13 +19,14 @@
 ## 🎮 Así se juega
 
 <p align="center">
-  <img src="assets/demo.gif" alt="Demo: se abre PowerShell y se lanza el juego con python main.py. Charizard usa Garra Dragón y luego Lanzallamas, que es muy eficaz, y le gana a Venusaur. En la segunda batalla Mewtwo le gana a Gyarados. Al final de cada una se abre la imagen del ganador, y se responde n para salir" width="760">
+  <img src="assets/demo.gif" alt="Demo: se abre PowerShell y se lanza el juego con python main.py. En la batalla rápida, Charizard le gana a Venusaur con Lanzallamas y se abre su imagen. Luego se empieza una aventura con Charmander de nivel 5, que le gana a Bulbasaur y recibe experiencia. Al final se guarda la partida y se sale" width="760">
 </p>
 
 1. Abre una terminal en la carpeta del proyecto y escribe `python main.py`.
-2. Escribe el número de tu Pokémon (por ejemplo `25`) o su nombre (`pikachu`).
-3. El rival aparece al azar. En cada turno escribe el número del ataque que quieres usar.
-4. Al final se abre la imagen del ganador. Responde `s` para otra batalla o `n` para salir.
+2. Elige un modo: **batalla rápida**, **aventura** o **continuar** tu partida.
+3. Escribe el número de tu Pokémon (por ejemplo `25`) o su nombre (`pikachu`).
+4. El rival aparece al azar. En cada turno escribe el número del ataque que quieres usar.
+5. Al final responde `s` para otra batalla o `n` para volver al menú.
 
 ## ✨ Qué tiene
 
@@ -35,9 +36,11 @@
 | 🎲 **Rival sorpresa** | La máquina elige un Pokémon al azar en cada batalla. |
 | 🔥 **4 ataques por Pokémon** | Con su tipo, poder y precisión, y nombres en español. |
 | 🎯 **Ventajas de tipo** | Agua contra fuego es muy eficaz; eléctrico contra tierra no hace nada. |
+| 🌱 **Modo aventura** | Tu Pokémon gana experiencia, sube de nivel, aprende ataques y evoluciona. |
+| 💾 **Partida guardada** | Se guarda sola después de cada victoria y la continúas cuando quieras. |
 | ⚡ **El más rápido ataca primero** | Si empatan en velocidad, decide la suerte. |
 | ❤️ **Barras de HP en color** | Tu Pokémon en cian, el rival en magenta. |
-| 🖼️ **Imagen del ganador** | Se abre el arte oficial del Pokémon que gana. |
+| 🖼️ **Imagen del ganador** | Se abre el arte oficial al terminar una batalla rápida y al evolucionar. |
 | 🤖 **Listo para un rival con IA** | El rival es una clase intercambiable que ve tu Pokémon antes de elegir. |
 
 ## 🚀 Inicio rápido
@@ -55,7 +58,7 @@ Si `pip` instala en otra versión de Python, usa `python -m pip install -r requi
 
 ## ⚔️ Reglas de la batalla
 
-- Los dos Pokémon pelean a **nivel 50**, con las stats que tendrían a ese nivel.
+- En la batalla rápida los dos pelean a **nivel 50**. En la aventura, al nivel de cada uno. Las stats dependen del nivel.
 - Cada uno lleva hasta **4 ataques** que ya aprendió a ese nivel: el mejor de cada tipo y, si faltan, los siguientes.
 - En cada ronda los dos eligen ataque y golpea primero el de más **velocidad**. Gana quien deje al otro en 0 de HP.
 - Un ataque puede **fallar** según su precisión.
@@ -76,19 +79,32 @@ Para ver los ataques de un Pokémon y su daño contra otro sin jugar:
 python tools/ver_ataques.py charizard 50 --contra venusaur
 ```
 
+## 🌱 Modo aventura
+
+- Empiezas con el Pokémon que quieras, del 1 al 898, a **nivel 5**.
+- Los rivales tienen tu nivel o hasta dos menos, y una fuerza parecida a la tuya.
+- Al ganar recibes **experiencia**: `experiencia base del rival × su nivel / 7`. Si pierdes, no pierdes nada.
+- Al subir de nivel puedes **aprender ataques**. Si ya tienes 4, eliges cuál olvidar.
+- **Evoluciona** al llegar al nivel de su especie: Charmander al 16 y Charmeleon al 36. Las evoluciones por piedra, intercambio o amistad todavía no están.
+- La partida se guarda en `saves/partida.json`. Hay una sola; empezar otra pide confirmación antes de reemplazarla.
+
 ## 🧩 Estructura
 
 ```
 ├── main.py                 # Punto de entrada
 ├── pokebattle/
 │   ├── api.py              # Consultas a la PokeAPI
-│   ├── models.py           # Clase Pokemon
+│   ├── models.py           # Clases Pokemon, Move y Species
 │   ├── moves.py            # Elige los 4 ataques de un Pokémon
 │   ├── type_chart.py       # Tabla de efectividad entre tipos
 │   ├── battle.py           # Reglas de la batalla (sin consola)
 │   ├── players.py          # Quién elige Pokémon y ataques (humano, aleatorio, IA a futuro)
 │   ├── ui.py               # Todo lo que se ve en consola
-│   └── game.py             # Bucle del juego
+│   ├── match.py            # Una batalla completa en pantalla
+│   ├── progress.py         # Experiencia, niveles y evolución (sin consola)
+│   ├── storage.py          # Guarda y lee la partida en JSON
+│   ├── adventure.py        # Modo aventura
+│   └── game.py             # Menú principal y batalla rápida
 ├── tests/                  # Pruebas con pytest
 ├── assets/                 # Banner y GIF del README
 ├── tools/demo/make_gif.py  # Vuelve a grabar el GIF
