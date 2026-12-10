@@ -1,4 +1,4 @@
-"""Modelos de datos: un Pokémon en batalla y sus ataques."""
+"""Modelos de datos: un Pokémon en batalla, sus ataques y los datos de su especie."""
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
@@ -15,6 +15,18 @@ class Move:
     accuracy: Optional[int]  # None si nunca falla
 
 
+@dataclass(frozen=True)
+class Evolution:
+    id: int     # número del Pokémon al que evoluciona
+    level: int  # nivel mínimo
+
+
+@dataclass(frozen=True)
+class Species:
+    experience: Dict[int, int]  # nivel -> experiencia total necesaria
+    evolutions: List[Evolution]
+
+
 @dataclass
 class Pokemon:
     id: int
@@ -25,6 +37,8 @@ class Pokemon:
     learnset: Dict[str, int] = field(default_factory=dict)  # id del ataque -> nivel en que lo aprende
     level: int = DEFAULT_LEVEL
     moves: List[Move] = field(default_factory=list)         # los que usa en batalla (hasta 4)
+    base_experience: int = 0  # lo que aporta al ser vencido
+    experience: int = 0       # la que ha ganado en la aventura
     hp: float = field(init=False)
 
     def __post_init__(self):

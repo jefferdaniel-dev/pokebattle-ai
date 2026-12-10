@@ -88,3 +88,27 @@ def test_parse_move_uses_spanish_name():
         "type": {"name": "fire"}, "damage_class": {"name": "special"}, "power": 40, "accuracy": 100,
     })
     assert (move.id, move.name, move.type, move.category) == ("ember", "Ascuas", "Fire", "special")
+
+
+def stage(species_id, *children, **detail):
+    base = {"trigger": {"name": "level-up"}, "min_level": None, "region": None, "required_pokemon_form": None}
+    return {"species": {"url": f"https://pokeapi.co/api/v2/pokemon-species/{species_id}/"},
+            "evolution_details": [dict(base, **detail)] if detail else [], "evolves_to": list(children)}
+
+
+def test_evolutions_are_only_the_next_stage():
+    chain = stage(4, stage(5, stage(6, min_level=36), min_level=16))
+    assert api.parse_evolutions(chain, 4) == [api.Evolution(5, 16)]
+    assert api.parse_evolutions(chain, 5) == [api.Evolution(6, 36)]
+    assert api.parse_evolutions(chain, 6) == []
+
+
+def test_evolutions_ignore_stones_and_regional_forms():
+    chain = stage(
+        52,
+        stage(53, trigger={"name": "use-item"}),
+        stage(863, min_level=28, required_pokemon_form={"name": "meowth-galar"}),
+        stage(110, min_level=35, region={"name": "galar"}),
+        stage(413, min_level=20, required_pokemon_form={"name": "burmy-plant"}),
+    )
+    assert api.parse_evolutions(chain, 52) == [api.Evolution(413, 20)]

@@ -19,3 +19,6 @@ output/
 # Entornos y secretos
 .venv/
 .env
+
+# Partida guardada
+saves/
