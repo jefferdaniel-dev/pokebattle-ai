@@ -11,7 +11,7 @@
 
 <p align="center">
   Elige tu Pokémon por número o nombre, enfrenta a un rival sorpresa traído de la <a href="https://pokeapi.co/">PokeAPI</a><br>
-  y mira cómo pelean turno a turno según su ataque, defensa, velocidad y HP.
+  y elige tus ataques turno a turno: el tipo de cada uno puede cambiar la batalla.
 </p>
 
 ---
@@ -19,12 +19,12 @@
 ## 🎮 Así se juega
 
 <p align="center">
-  <img src="assets/demo.gif" alt="Demo: se abre PowerShell, se lanza el juego con python main.py, se juega una batalla con Tauros contra Arcanine y se abre la imagen de Tauros ganador, se responde s para otra, se juega con Mewtwo contra Gyarados, se abre la imagen de Mewtwo y se responde n para salir" width="760">
+  <img src="assets/demo.gif" alt="Demo: se abre PowerShell y se lanza el juego con python main.py. Charizard usa Garra Dragón y luego Lanzallamas, que es muy eficaz, y le gana a Venusaur. En la segunda batalla Mewtwo le gana a Gyarados. Al final de cada una se abre la imagen del ganador, y se responde n para salir" width="760">
 </p>
 
 1. Abre una terminal en la carpeta del proyecto y escribe `python main.py`.
 2. Escribe el número de tu Pokémon (por ejemplo `25`) o su nombre (`pikachu`).
-3. El rival aparece al azar y la batalla empieza sola: las barras de HP bajan con cada golpe.
+3. El rival aparece al azar. En cada turno escribe el número del ataque que quieres usar.
 4. Al final se abre la imagen del ganador. Responde `s` para otra batalla o `n` para salir.
 
 ## ✨ Qué tiene
@@ -33,6 +33,8 @@
 |---|---|
 | 🔢 **Más de 800 Pokémon** | Cualquiera de la PokeAPI, por número o por nombre. |
 | 🎲 **Rival sorpresa** | La máquina elige un Pokémon al azar en cada batalla. |
+| 🔥 **4 ataques por Pokémon** | Con su tipo, poder y precisión, y nombres en español. |
+| 🎯 **Ventajas de tipo** | Agua contra fuego es muy eficaz; eléctrico contra tierra no hace nada. |
 | ⚡ **El más rápido ataca primero** | Si empatan en velocidad, decide la suerte. |
 | ❤️ **Barras de HP en color** | Tu Pokémon en cian, el rival en magenta. |
 | 🖼️ **Imagen del ganador** | Se abre el arte oficial del Pokémon que gana. |
@@ -53,13 +55,26 @@ Si `pip` instala en otra versión de Python, usa `python -m pip install -r requi
 
 ## ⚔️ Reglas de la batalla
 
-- Ataca primero el Pokémon con más **velocidad**.
-- Los turnos se alternan hasta que uno llega a 0 de HP.
-- El daño de cada golpe usa la fórmula simplificada de los juegos, con nivel 50 y poder 20:
+- Los dos Pokémon pelean a **nivel 50**, con las stats que tendrían a ese nivel.
+- Cada uno lleva hasta **4 ataques** que ya aprendió a ese nivel: el mejor de cada tipo y, si faltan, los siguientes.
+- En cada ronda los dos eligen ataque y golpea primero el de más **velocidad**. Gana quien deje al otro en 0 de HP.
+- Un ataque puede **fallar** según su precisión.
+- Si ningún ataque le hace daño al rival, se usa **Forcejeo**.
+- El daño de cada golpe es:
 
   ```
-  daño = ((2 × 50 / 5 + 2) × 20 × ataque / defensa) / 50 + 2
+  daño = ((2 × nivel / 5 + 2) × poder × ataque / defensa / 50 + 2) × tipo propio × efectividad
   ```
+
+  - **Ataque y defensa** son los físicos o los especiales, según el ataque.
+  - **Tipo propio** es 1.5 si el ataque es del mismo tipo que quien lo usa.
+  - **Efectividad** es 2, 1, 0.5 o 0 por cada tipo del rival: fuego contra planta hace el doble.
+
+Para ver los ataques de un Pokémon y su daño contra otro sin jugar:
+
+```bash
+python tools/ver_ataques.py charizard 50 --contra venusaur
+```
 
 ## 🧩 Estructura
 
@@ -68,19 +83,22 @@ Si `pip` instala en otra versión de Python, usa `python -m pip install -r requi
 ├── pokebattle/
 │   ├── api.py              # Consultas a la PokeAPI
 │   ├── models.py           # Clase Pokemon
+│   ├── moves.py            # Elige los 4 ataques de un Pokémon
+│   ├── type_chart.py       # Tabla de efectividad entre tipos
 │   ├── battle.py           # Reglas de la batalla (sin consola)
-│   ├── players.py          # Quién elige cada Pokémon (humano, aleatorio, IA a futuro)
+│   ├── players.py          # Quién elige Pokémon y ataques (humano, aleatorio, IA a futuro)
 │   ├── ui.py               # Todo lo que se ve en consola
 │   └── game.py             # Bucle del juego
 ├── tests/                  # Pruebas con pytest
 ├── assets/                 # Banner y GIF del README
 ├── tools/demo/make_gif.py  # Vuelve a grabar el GIF
+├── tools/ver_ataques.py    # Muestra los ataques de un Pokémon según su nivel y su daño contra un rival
 └── legacy/                 # Versiones anteriores, como historial
 ```
 
 ## 🤖 Crea tu propio rival
 
-El rival es una clase que hereda de `Player` e implementa `choose_pokemon`. Recibe el Pokémon del jugador, así que un rival con IA puede elegir con esa información:
+El rival es una clase que hereda de `Player`. `choose_pokemon` recibe el Pokémon del jugador, y `choose_move` los ataques disponibles y los dos Pokémon, así que un rival con IA puede decidir con esa información. Si no defines `choose_move`, ataca al azar:
 
 ```python
 from pokebattle.players import Player
@@ -89,6 +107,9 @@ class MiRival(Player):
     name = "Rival"
     def choose_pokemon(self, opponent=None):
         return "charizard"
+
+    def choose_move(self, moves, me, opponent):
+        return max(moves, key=lambda move: move.power)
 ```
 
 > **Siguiente objetivo:** que el rival sea un agente con IA (por ejemplo con LangGraph).
@@ -104,7 +125,7 @@ Las pruebas no necesitan internet.
 
 ## 🎬 Volver a grabar el GIF
 
-El GIF se graba jugando el juego real con la PokeAPI simulada y un reloj virtual: siempre salen los mismos Pokémon y tarda unos segundos. Solo usa internet para descargar la imagen de cada ganador. Funciona en Windows, Linux y macOS.
+El GIF se graba jugando el juego real con un reloj virtual, un rival fijo y la misma suerte: siempre sale la misma partida y tarda unos segundos. Necesita internet. Funciona en Windows, Linux y macOS.
 
 ```bash
 pip install pyte

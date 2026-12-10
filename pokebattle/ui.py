@@ -2,25 +2,36 @@
 import os
 import time
 from io import BytesIO
+from typing import List, Sequence
 
 from colorama import Fore, init
 
 from .api import get_sprite_bytes
-from .models import Pokemon
+from .battle import Turn, move_damage
+from .models import Move, Pokemon
+from .type_chart import TYPELESS, effectiveness
 
 init(autoreset=True)
 
 PLAYER_COLOR = Fore.CYAN
 RIVAL_COLOR = Fore.MAGENTA
-TURN_DELAY = 0.5
+TURN_DELAY = 1.2  # tiempo para leer cada mensaje
 
 STAT_LABELS = [
-    ("attack", "Attack"),
-    ("defense", "Defense"),
-    ("special-attack", "Special Attack"),
-    ("special-defense", "Special Defense"),
-    ("speed", "Speed"),
+    ("attack", "Ataque"),
+    ("defense", "Defensa"),
+    ("special-attack", "At. esp."),
+    ("special-defense", "Def. esp."),
+    ("speed", "Velocidad"),
 ]
+
+TYPE_LABELS = {
+    "Normal": "Normal", "Fighting": "Lucha", "Flying": "Volador", "Poison": "Veneno",
+    "Ground": "Tierra", "Rock": "Roca", "Bug": "Bicho", "Ghost": "Fantasma", "Steel": "Acero",
+    "Fire": "Fuego", "Water": "Agua", "Grass": "Planta", "Electric": "Eléctrico",
+    "Psychic": "Psíquico", "Ice": "Hielo", "Dragon": "Dragón", "Dark": "Siniestro", "Fairy": "Hada",
+    TYPELESS: "Sin tipo",
+}
 
 
 def clear():
@@ -28,31 +39,73 @@ def clear():
 
 
 def hp_bar(current: float, maximum: int, length: int = 20) -> str:
-    current = max(0, current)
     filled = int(length * current / maximum) if maximum else 0
     return f"Hp: [{'█' * filled}{'-' * (length - filled)}] {int(current)}/{maximum}"
 
 
-def stat_line(label: str, value: int, effort: int) -> str:
-    return f"{label}: {value}" + (f" (Effort: {effort})" if effort > 0 else "")
+def type_names(p: Pokemon) -> str:
+    return " / ".join(TYPE_LABELS.get(t, t) for t in p.types)
 
 
-def print_card(p: Pokemon, color: str):
-    print(color + f"\n**** {p.name} {p.id} ****")
-    print(stat_line("Hp", p.max_hp, p.efforts.get("hp", 0)))
-    for key, label in STAT_LABELS:
-        print(stat_line(label, p.stats.get(key, 0), p.efforts.get(key, 0)))
-    print(f"Type: {' '.join(p.types)}")
+def print_status(p: Pokemon, color: str):
+    print(color + f"{p.name} · {type_names(p)} · nivel {p.level}")
+    print(color + hp_bar(p.hp, p.max_hp))
+    print(" · ".join(f"{label} {p.stat_at_level(key)}" for key, label in STAT_LABELS) + "\n")
 
 
-def draw_battle(player: Pokemon, rival: Pokemon):
+def effectiveness_text(multiplier: float) -> str:
+    if multiplier == 0:
+        return "No le afecta."
+    if multiplier > 1:
+        return "¡Es muy eficaz!"
+    return "Es poco eficaz." if multiplier < 1 else "Daño normal"
+
+
+def print_matchup(attacker: Pokemon, defender: Pokemon, moves: List[Move]):
+    """Cuánto daño haría cada ataque contra un rival concreto."""
+    for number, move in enumerate(moves, 1):
+        multiplier = effectiveness(move.type, defender.types)
+        damage = move_damage(attacker, defender, move)
+        print(f" {number}. {move.name:<20} {TYPE_LABELS.get(move.type, move.type):<10} "
+              f"x{multiplier:<5g} daño {damage:>3} de {defender.max_hp} HP   {effectiveness_text(multiplier)}")
+
+
+def print_moves(moves: List[Move]):
+    if not moves:
+        print("No conoce ataques que hagan daño.")
+    for number, move in enumerate(moves, 1):
+        accuracy = "nunca falla" if move.accuracy is None else f"precisión {move.accuracy}"
+        print(f" {number}. {move.name:<20} {TYPE_LABELS.get(move.type, move.type):<10} "
+              f"poder {move.power:<4} {accuracy}")
+
+
+def print_move_menu(p: Pokemon, moves: List[Move]):
+    print(f"\n¿Qué debe hacer {p.name}?\n")
+    print_moves(moves)
+    print()
+
+
+def turn_text(turn: Turn) -> str:
+    """Cuenta lo que pasó en un turno, p. ej. «Charizard usó Lanzallamas. ¡Es muy eficaz!»"""
+    text = f"{turn.attacker.name} usó {turn.move.name}."
+    if not turn.hit:
+        return text + " ¡Pero falló!"
+    multiplier = effectiveness(turn.move.type, turn.defender.types)
+    if multiplier != 1:
+        text += f" {effectiveness_text(multiplier)}"
+    return text + (f" (-{turn.damage} HP)" if turn.damage else "")
+
+
+def draw_battle(player: Pokemon, rival: Pokemon, turns: Sequence[Turn] = ()):
+    """Dibuja el estado de los dos y lo que ha pasado en la última ronda."""
     clear()
-    print_card(player, PLAYER_COLOR)
-    print_card(rival, RIVAL_COLOR)
-    print(f"\nBattle starts: {PLAYER_COLOR}{player.name}{Fore.RESET} VS {RIVAL_COLOR}{rival.name}\n")
-    print(PLAYER_COLOR + f"{player.name}\n{hp_bar(player.hp, player.max_hp)}")
-    print(RIVAL_COLOR + f"{rival.name}\n{hp_bar(rival.hp, rival.max_hp)}")
-    time.sleep(TURN_DELAY)
+    print_status(player, PLAYER_COLOR)
+    print_status(rival, RIVAL_COLOR)
+    for turn in turns:
+        if turn.round == turns[-1].round:
+            print((PLAYER_COLOR if turn.attacker is player else RIVAL_COLOR) + turn_text(turn))
+    if turns:
+        time.sleep(TURN_DELAY)
 
 
 def show_image(p: Pokemon):
@@ -70,7 +123,7 @@ def show_image(p: Pokemon):
 
 def announce(winner: Pokemon, player: Pokemon):
     if winner is player:
-        print(Fore.GREEN + f"\nYour {player.name} wins")
+        print(Fore.GREEN + f"\n¡Tu {player.name} ganó!")
     else:
-        print(Fore.RED + f"\n{player.name} Lost")
+        print(Fore.RED + f"\nTu {player.name} se debilitó. Ganó {winner.name}.")
     show_image(winner)
